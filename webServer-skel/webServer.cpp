@@ -85,6 +85,19 @@ void sesendFile(int sockFd,std::string filename) {
 // * processConnection
 // * -- process one connection/request.
 // **************************************************************************************
+// 1. Loop until the word “CLOSE” is sent over the network
+    // a. Initialize std container (std::string, std::array etc) that will
+    // hold the whole line.
+    // b. Initialize a 10 byte buffer
+    // c. Loop until the line terminator is found.
+        // i. Read up to 10 bytes from the network with the read() system
+        // call.
+        // ii. Append the bytes received to the end of the container (may
+        // be less than 10).
+    // d. Send the whole contents of the container back to the client.
+    // Don’t forget to convert it back to raw binary data.
+    // e. Check for the word “CLOSE”
+// 2. return
 int processConnection(int sockFd) {
  
   // Call readHeader()
@@ -229,10 +242,14 @@ int main (int argc, char *argv[]) {
   // ********************************************************************
   int quitProgram = 0;
   while (!quitProgram) {
-    int connFd = 0;
+    int connFd = accept(listenFd, NULL, NULL); //int accept(int sockfd, struct sockaddr *addr, socklen_t *addrlen);
     DEBUG << "Calling connFd = accept(fd,NULL,NULL)." << ENDL;
 
-    
+    if (connFd == -1) {
+      ERROR << "accept() failed: " << strerror(errno) << ENDL; //ERROR instead of FATAL bc we can continue and try again
+      continue;
+      //anything else?
+    }
 
     DEBUG << "We have recieved a connection on " << connFd << ". Calling processConnection(" << connFd << ")" << ENDL;
     quitProgram = processConnection(connFd);
