@@ -137,8 +137,10 @@ int main (int argc, char *argv[]) {
   // *******************************************************************
   // * Creating the inital socket using the socket() call.
   // ********************************************************************
-  int listenFd;
+  int listenFd = socket(AF_INET, SOCK_STREAM, 0); //IPv4 and TCP
   DEBUG << "Calling Socket() assigned file descriptor " << listenFd << ENDL;
+
+  // do I need to check for socket failure?
 
   
   // ********************************************************************
@@ -151,9 +153,33 @@ int main (int argc, char *argv[]) {
   // If you want to listen for connections on any IP address you use the
   // address INADDR_ANY
   // ********************************************************************
-
-
-
+  // 3. // Bind socket address to a socket
+  // 4. Loop until exitLoop == true.
+  // a. Pick port number and fill out the struct sockaddr_in structure.
+  // You need to fill in three fields for that structure:
+  // i. .sin_family should contain the address family we are using.
+  // We are using IPv4 so specify PF_INET;
+  // ii. .s_addr should contain the address you want to listen on.
+  // This is mostly applicable on systems with multiple
+  // interfaces. Since we don’t care which one to use, we use
+  // INADDR_ANY
+  // iii. .sin_port should contain the port we want to listen on. Any
+  // port number larger than 1028 is fine.
+  // b. Call bind() system call.
+  // c. Test to see if it succeeded
+  // d. If success, set exitLoop to true.
+  // e. If failure
+  // i. If error indicates port is in use, pick another port.
+  // ii. Otherwise, there is something wrong with your program, you
+  // should exit and debug.
+  int portNum = 1227; //choosing a starting port number
+  struct sockaddr_in servaddr = {}; //initializes everything to 0
+  servaddr.sin_family = PF_INET;
+  servaddr.sin_addr.s_addr = INADDR_ANY;
+  servaddr.sin_port = htons(portNum);
+  
+  bool exitLoop = false;
+  while(!exitLoop) {
   // ********************************************************************
   // * Binding configures the socket with the parameters we have
   // * specified in the servaddr structure.  This step is implicit in
@@ -162,10 +188,22 @@ int main (int argc, char *argv[]) {
   // * Don't forget to check to see if bind() fails because the port
   // * you picked is in use, and if the port is in use, pick a different one.
   // ********************************************************************
-  uint16_t port;
-  DEBUG << "Calling bind()" << ENDL;
-  
-  std::cout << "Using port: " << port << std::endl;
+    //uint16_t port;
+    DEBUG << "Calling bind()" << ENDL;
+    int result = bind(listenFd, (struct sockaddr*)&servaddr, sizeof(servaddr));
+    if (result == 0) {
+      DEBUG << "Using port: " << portNum << ENDL;
+      exitLoop = true;
+    } else if (errno = EADDRINUSE) { //means port is already in use
+      portNum++;
+      //can this loop endlessly??
+    } else {
+      FATAL << "bind failed: " << strerror(errno) << ENDL;
+      close(listenFd);
+      exit(EXIT_FAILURE);
+    }
+    
+  }
 
 
   // ********************************************************************
@@ -173,8 +211,16 @@ int main (int argc, char *argv[]) {
   // * needed to being accepting connections.  This creates a que for
   // * connections and starts the kernel listening for connections.
   // ********************************************************************
+  //5. Configure the socket to accept connections with the listen() system call.
   DEBUG << "Calling listen()" << ENDL;
-
+  int backlog = 10; //length of queue
+  int listenResult = listen(listenFd, backlog);
+  if (listenResult == -1) {
+      FATAL << "listen() failed: " << strerror(errno) << ENDL;
+      close(listenFd);
+      exit(EXIT_FAILURE);
+  }
+  std::cout << "Using port: " << portNum << std::endl;
 
   // ********************************************************************
   // * The accept call will sleep, waiting for a connection.  When 
