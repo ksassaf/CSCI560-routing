@@ -23,6 +23,7 @@
 // * - Program is terminated with SIGINT (ctrl-C)
 // **************************************************************************************
 #include "webServer.h"
+#include <signal.h>
 
 
 // **************************************************************************************
@@ -30,7 +31,12 @@
 // * - Display the signal and exit (returning 0 to OS indicating normal shutdown)
 // * - Optional for 471, required for 598
 // **************************************************************************************
-// void sig_handler(int signo) {}
+void sig_handler(int signo) {
+  DEBUG << "Caught signal #" << signo << ENDL;
+  DEBUG << "Closing file descriptors 3-31." << ENDL;
+  closefrom(3);
+  exit(0);
+}
 
 
 // **************************************************************************************
@@ -115,7 +121,7 @@ int main (int argc, char *argv[]) {
     case '?':
     default:
       std::cout << "useage: " << argv[0] << " -d LOG_LEVEL" << std::endl;
-      exit(-1);
+      exit(EXIT_FAILURE);
     }
   }
 
@@ -124,6 +130,7 @@ int main (int argc, char *argv[]) {
   // * Catch all possible signals
   // ********************************************************************
   DEBUG << "Setting up signal handlers" << ENDL;
+  signal(SIGINT, sig_handler); //catch SIGINT and send to signal handler
   
 
   
