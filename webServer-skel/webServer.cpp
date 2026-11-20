@@ -99,7 +99,33 @@ void sesendFile(int sockFd,std::string filename) {
     // e. Check for the word “CLOSE”
 // 2. return
 int processConnection(int sockFd) {
- 
+
+  char buf[10];
+
+  bool exitLoop = false;
+  while(!exitLoop) {
+    std::string line;
+
+    while(!exitLoop) {
+      int n = read(sockFd, buf, sizeof(buf)); //number of bytes read
+      if (n <= 0) {
+        exitLoop = true;
+        break;
+      }
+      line.append(buf, n);
+      bool foundTerminator = line.size() >= 2 && line.compare(line.size() - 2, 2, "\r\n") == 0;
+      if (foundTerminator) break;
+    }
+
+    DEBUG << line << ENDL;
+
+    write(sockFd, line.data(), line.size());
+    if (line.find("CLOSE") != std::string::npos) exitLoop = true;
+  }
+  
+  
+
+
   // Call readHeader()
 
   // If read header returned 400, send 400
@@ -207,8 +233,9 @@ int main (int argc, char *argv[]) {
     if (result == 0) {
       DEBUG << "Using port: " << portNum << ENDL;
       exitLoop = true;
-    } else if (errno = EADDRINUSE) { //means port is already in use
+    } else if (errno == EADDRINUSE) { //means port is already in use
       portNum++;
+      servaddr.sin_port = htons(portNum);
       //can this loop endlessly??
     } else {
       FATAL << "bind failed: " << strerror(errno) << ENDL;
@@ -253,6 +280,7 @@ int main (int argc, char *argv[]) {
 
     DEBUG << "We have recieved a connection on " << connFd << ". Calling processConnection(" << connFd << ")" << ENDL;
     quitProgram = processConnection(connFd);
+    
     DEBUG << "processConnection returned " << quitProgram << " (should always be 0)" << ENDL;
     DEBUG << "Closing file descriptor " << connFd << ENDL;
     close(connFd);
