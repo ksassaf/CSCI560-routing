@@ -135,6 +135,12 @@ void sendFile(int sockFd,std::string filename) {
     send404(sockFd);
     return;
   }
+
+  int file = open(path.c_str(), O_RDONLY);
+  if (file == -1) {
+    send404(sockFd);
+    return;
+  }
   
   std::string type = "text/html";
   if (filename.compare(filename.find(".") + 1, 3, "jpg") == 0) {
@@ -149,7 +155,18 @@ void sendFile(int sockFd,std::string filename) {
   sendLine(sockFd, type);
   sendLine(sockFd, length);
   sendLine(sockFd, empty);
-  return;
+
+  char *buf = new char[10];
+  off_t bytesSent = 0;
+  while (bytesSent != st.st_size) {
+    bzero(buf, 10); //memset instead?
+    ssize_t n = read(file, buf, 10);
+    if (n <= 0) break;
+    write(sockFd, buf, n);
+    bytesSent += n;
+  }
+  delete[] buf;
+  close(file);
 }
 
 
