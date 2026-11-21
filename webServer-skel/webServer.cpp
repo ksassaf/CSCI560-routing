@@ -128,7 +128,27 @@ void send400(int sockFd) {
 // * sendFile
 // * -- Send a file back to the browser.
 // **************************************************************************************
-void sesendFile(int sockFd,std::string filename) {
+void sendFile(int sockFd,std::string filename) {
+  std::string path = "data/" + filename;
+  struct stat st;
+  if (stat(path.c_str(), &st) != 0) {
+    send404(sockFd);
+    return;
+  }
+  
+  std::string type = "text/html";
+  if (filename.compare(filename.find(".") + 1, 3, "jpg") == 0) {
+    type = "image/jpeg";
+  }
+  
+  std::string status = "HTTP/1.0 200 OK";
+  type = "Content-Type: " + type;
+  std::string length = "Content-Length: " + std::to_string(st.st_size);
+  std::string empty = "";
+  sendLine(sockFd, status);
+  sendLine(sockFd, type);
+  sendLine(sockFd, length);
+  sendLine(sockFd, empty);
   return;
 }
 
@@ -151,31 +171,20 @@ void sesendFile(int sockFd,std::string filename) {
     // e. Check for the word “CLOSE”
 // 2. return
 int processConnection(int sockFd) {
-  // std::string status = "HTTP/1.0 400 Bad Request";
-  // sendLine(sockFd, status);
 
-  char buf[10];
+  std::string filename;
+  int code = readHeader(sockFd, filename);
 
-  bool exitLoop = false;
-  while(!exitLoop) {
-    std::string line;
-
-    while(!exitLoop) {
-      int n = read(sockFd, buf, sizeof(buf)); //number of bytes read
-      if (n <= 0) {
-        exitLoop = true;
-        break;
-      }
-      line.append(buf, n);
-      bool foundTerminator = line.size() >= 2 && line.compare(line.size() - 2, 2, "\r\n") == 0;
-      if (foundTerminator) break;
-    }
-
-    DEBUG << line << ENDL;
-
-    write(sockFd, line.data(), line.size());
-    if (line.find("CLOSE") != std::string::npos) exitLoop = true;
+  if (code == 400) {
+    send400(sockFd);
+  } else if (code == 404) {
+    send404(sockFd);
+  } else {
+    DEBUG << "Would send file: " << filename << ENDL;
   }
+  return 0;
+  
+}
   
   
 
