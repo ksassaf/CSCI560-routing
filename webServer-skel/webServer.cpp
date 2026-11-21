@@ -45,7 +45,41 @@ void sig_handler(int signo) {
 //   - Set filename if appropriate. Filename syntax is valided but existance is not verified.
 // **************************************************************************************
 int readHeader(int sockFd,std::string &filename) {
-  return 0;
+  std::string header;
+  char buf[10];
+  int httpCode = 400; //default code
+
+  while(true) {
+    int n = read(sockFd, buf, sizeof(buf)); //number of bytes read
+    if (n <= 0) {
+      break;      }
+    header.append(buf, n);
+    bool foundTerminator = header.size() >= 4 && header.compare(header.size() - 4, 4, "\r\n\r\n") == 0;
+    if (foundTerminator) break;  
+  }
+  size_t endOf1stLine = header.find("\r\n");
+  std::string firstLine = header.substr(0,endOf1stLine);
+  DEBUG << "First line: " << firstLine << ENDL;
+
+  bool isGet = firstLine.compare(0, 4, "GET ") == 0;
+  if (isGet) {
+    std::string restOfLine = firstLine.substr(4);
+    size_t secondSpace = restOfLine.find(" ");
+    std::string potentialFilename = restOfLine.substr(0, secondSpace);
+    if (potentialFilename.compare(0, 1, "/") == 0){
+      potentialFilename = potentialFilename.substr(1);
+      static const std::regex allowed("(file[0-9]\\.html|image[0-9]\\.jpg)");
+      if (std::regex_match(potentialFilename, allowed)) {
+        filename = potentialFilename;
+        httpCode = 200;
+      } else {
+        httpCode = 404;
+      }
+    }
+  }
+
+  DEBUG << header << ENDL;
+  return httpCode;
 }
 
 
@@ -64,8 +98,8 @@ void sendLine(int socketFd, std::string &stringToSend) {
 // **************************************************************************
 void send404(int sockFd) {
   std::string body =
-      "<html><head><title>Resource Not Found</title></head>"
-      "<body><p>The requested resource was not found.</p></body></html>";
+      "<html><head><title>File Not Found</title></head>"
+      "<body><p>The requested file was not found.</p></body></html>";
   std::string status = "HTTP/1.0 404 Not Found";
   std::string type = "Content-Type: text/html";
   std::string length = "Content-Length: " + std::to_string(body.size() + 2);
@@ -117,8 +151,8 @@ void sesendFile(int sockFd,std::string filename) {
     // e. Check for the word “CLOSE”
 // 2. return
 int processConnection(int sockFd) {
-  std::string status = "HTTP/1.0 400 Bad Request";
-  sendLine(sockFd, status);
+  // std::string status = "HTTP/1.0 400 Bad Request";
+  // sendLine(sockFd, status);
 
   char buf[10];
 
