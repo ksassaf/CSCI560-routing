@@ -54,6 +54,8 @@ int readHeader(int sockFd,std::string &filename) {
 // * - Assumes the terminator is not included, so it is appended.
 // **************************************************************************
 void sendLine(int socketFd, std::string &stringToSend) {
+  std::string out = stringToSend + "\r\n";
+  write(socketFd, out.data(), out.size());
   return;
 }
 
@@ -99,6 +101,8 @@ void sesendFile(int sockFd,std::string filename) {
     // e. Check for the word “CLOSE”
 // 2. return
 int processConnection(int sockFd) {
+  std::string status = "HTTP/1.0 400 Bad Request";
+  sendLine(sockFd, status);
 
   char buf[10];
 
