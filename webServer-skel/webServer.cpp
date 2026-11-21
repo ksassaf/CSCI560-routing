@@ -63,14 +63,30 @@ void sendLine(int socketFd, std::string &stringToSend) {
 // * Send the entire 404 response, header and body.
 // **************************************************************************
 void send404(int sockFd) {
-  return;
+  std::string body =
+      "<html><head><title>Resource Not Found</title></head>"
+      "<body><p>The requested resource was not found.</p></body></html>";
+  std::string status = "HTTP/1.0 404 Not Found";
+  std::string type = "Content-Type: text/html";
+  std::string length = "Content-Length: " + std::to_string(body.size() + 2);
+  std::string empty = "";
+
+  sendLine(sockFd, status);
+  sendLine(sockFd, type);
+  sendLine(sockFd, length);
+  sendLine(sockFd, empty);
+  sendLine(sockFd, body);
 }
 
 // **************************************************************************
 // * Send the entire 400 response, header and body.
 // **************************************************************************
 void send400(int sockFd) {
-  return;
+  std::string status = "HTTP/1.0 400 Bad Request";
+  std::string empty = "";
+
+  sendLine(sockFd, status);
+  sendLine(sockFd, empty);
 }
 
 
