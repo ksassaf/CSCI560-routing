@@ -44,7 +44,7 @@ void sig_handler(int signo) {
 //   - Return HTTP code to be sent back
 //   - Set filename if appropriate. Filename syntax is valided but existance is not verified.
 // **************************************************************************************
-int readHeader(int sockFd,std::string &filename) {
+int readHeader(int sockFd,std::string &filename, std::string &method) {
   std::string header;
   char buf[10];
   int httpCode = 400; //default code
@@ -52,7 +52,8 @@ int readHeader(int sockFd,std::string &filename) {
   while(true) {
     int n = read(sockFd, buf, sizeof(buf)); //number of bytes read
     if (n <= 0) {
-      break;      }
+      break;      
+    }
     header.append(buf, n);
     bool foundTerminator = header.size() >= 4 && header.compare(header.size() - 4, 4, "\r\n\r\n") == 0;
     if (foundTerminator) break;  
@@ -61,19 +62,24 @@ int readHeader(int sockFd,std::string &filename) {
   std::string firstLine = header.substr(0,endOf1stLine);
   DEBUG << "First line: " << firstLine << ENDL;
 
-  bool isGet = firstLine.compare(0, 4, "GET ") == 0;
-  if (isGet) {
-    std::string restOfLine = firstLine.substr(4);
-    size_t secondSpace = restOfLine.find(" ");
-    std::string potentialFilename = restOfLine.substr(0, secondSpace);
-    if (potentialFilename.compare(0, 1, "/") == 0){
-      potentialFilename = potentialFilename.substr(1);
-      static const std::regex allowed("(file[0-9]\\.html|image[0-9]\\.jpg)");
-      if (std::regex_match(potentialFilename, allowed)) {
-        filename = potentialFilename;
-        httpCode = 200;
-      } else {
-        httpCode = 404;
+  size_t firstSpace = firstLine.find(" ");
+  if (firstSpace != std::string::npos) {
+    method = firstLine.substr(0, firstSpace);
+    
+    if (method == "GET" || method == "HEAD" || method == "POST") {
+      std::string restOfLine = firstLine.substr(firstSpace + 1);
+      size_t secondSpace = restOfLine.find(" ");
+      std::string potentialFilename = restOfLine.substr(0, secondSpace);
+      if (potentialFilename.compare(0, 1, "/") == 0){
+        potentialFilename = potentialFilename.substr(1);
+
+        static const std::regex allowed("(file[0-9]\\.html|image[0-9]\\.jpg)");
+        if (std::regex_match(potentialFilename, allowed)) {
+          filename = potentialFilename;
+          httpCode = 200;
+        } else {
+          httpCode = 404;
+        }
       }
     }
   }
@@ -197,7 +203,7 @@ int processConnection(int sockFd) {
   } else if (code == 404) {
     send404(sockFd);
   } else {
-    DEBUG << "Would send file: " << filename << ENDL;
+    if 
   }
   return 0;
   
