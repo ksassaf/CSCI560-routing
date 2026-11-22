@@ -38,13 +38,30 @@ void sig_handler(int signo) {
   exit(0);
 }
 
+//returns length of body
+long getContentLength(const std::string &header) {
+  std::string lower = header;
+  for (char &c : lower) {
+    c = tolower(static_cast<unsigned char>(c));
+  }
+  size_t pos = lower.find("\r\ncontent-length:");
+  if (pos == std::string::npos) { // no content-length
+    return -1;
+  }
+  pos += 17;                      // length of "\r\ncontent-length:"
+  try {
+    return std::stol(header.substr(pos));
+  } catch (...) {
+    return -1;                       // not a valid number
+  }
+}
 
 // **************************************************************************************
 // * processRequest,
 //   - Return HTTP code to be sent back
 //   - Set filename if appropriate. Filename syntax is valided but existance is not verified.
 // **************************************************************************************
-int readHeader(int sockFd,std::string &filename, std::string &method) {
+int readHeader(int sockFd,std::string &filename, std::string &method, std::string &body, long &contentLength) {
   std::string header;
   char buf[10];
   int httpCode = 400; //default code
@@ -55,9 +72,16 @@ int readHeader(int sockFd,std::string &filename, std::string &method) {
       break;      
     }
     header.append(buf, n);
-    bool foundTerminator = header.size() >= 4 && header.compare(header.size() - 4, 4, "\r\n\r\n") == 0;
-    if (foundTerminator) break;  
+    size_t headerEnd = header.find("\r\n\r\n");
+    if (headerEnd != std::string::npos) {
+      body = header.substr(headerEnd + 4);   // bytes already read past the header
+      header.erase(headerEnd + 4);           // keep only the header itself
+      break;
+    }  
   }
+
+  contentLength = getContentLength(header);
+
   size_t endOf1stLine = header.find("\r\n");
   std::string firstLine = header.substr(0,endOf1stLine);
   DEBUG << "First line: " << firstLine << ENDL;
@@ -65,7 +89,7 @@ int readHeader(int sockFd,std::string &filename, std::string &method) {
   size_t firstSpace = firstLine.find(" ");
   if (firstSpace != std::string::npos) {
     method = firstLine.substr(0, firstSpace);
-    
+
     if (method == "GET" || method == "HEAD" || method == "POST") {
       std::string restOfLine = firstLine.substr(firstSpace + 1);
       size_t secondSpace = restOfLine.find(" ");
@@ -129,6 +153,34 @@ void send400(int sockFd) {
   sendLine(sockFd, empty);
 }
 
+// **************************************************************************************
+// * sendHeader (added for HEAD)
+// * -- Send a header back to the browser.
+// **************************************************************************************
+bool sendHeader(int sockFd,std::string filename) {
+  std::string path = "data/" + filename;
+  struct stat st;
+  if (stat(path.c_str(), &st) != 0) {
+    send404(sockFd);
+    return false;
+  }
+
+  std::string type = "text/html";
+  if (filename.compare(filename.find(".") + 1, 3, "jpg") == 0) {
+    type = "image/jpeg";
+  }
+  
+  std::string status = "HTTP/1.0 200 OK";
+  type = "Content-Type: " + type;
+  std::string length = "Content-Length: " + std::to_string(st.st_size);
+  std::string empty = "";
+  sendLine(sockFd, status);
+  sendLine(sockFd, type);
+  sendLine(sockFd, length);
+  sendLine(sockFd, empty);
+
+  return true;
+}
 
 // **************************************************************************************
 // * sendFile
@@ -148,19 +200,10 @@ void sendFile(int sockFd,std::string filename) {
     return;
   }
   
-  std::string type = "text/html";
-  if (filename.compare(filename.find(".") + 1, 3, "jpg") == 0) {
-    type = "image/jpeg";
+  if (!sendHeader(sockFd, filename)) {
+    close(file);
+    return;
   }
-  
-  std::string status = "HTTP/1.0 200 OK";
-  type = "Content-Type: " + type;
-  std::string length = "Content-Length: " + std::to_string(st.st_size);
-  std::string empty = "";
-  sendLine(sockFd, status);
-  sendLine(sockFd, type);
-  sendLine(sockFd, length);
-  sendLine(sockFd, empty);
 
   char *buf = new char[10];
   off_t bytesSent = 0;
@@ -175,6 +218,24 @@ void sendFile(int sockFd,std::string filename) {
   close(file);
 }
 
+//reads body for POST requests
+bool readBody(int sockFd, std::string &body, long contentLength) {
+  if (contentLength < 0) {
+    return false;
+  }
+  char buf[10];
+  while (static_cast<long>(body.size()) < contentLength) {
+    long remaining = contentLength - static_cast<long>(body.size());
+    size_t toRead = (remaining < 10) ? remaining : 10;
+    ssize_t n = read(sockFd, buf, toRead);
+    if (n <= 0) {
+      return false;
+    }
+    body.append(buf, n);
+  }
+  body.resize(contentLength);   // drop any extra bytes the client sent past the length
+  return true;
+}
 
 // **************************************************************************************
 // * processConnection
@@ -193,26 +254,8 @@ void sendFile(int sockFd,std::string filename) {
     // Don’t forget to convert it back to raw binary data.
     // e. Check for the word “CLOSE”
 // 2. return
-int processConnection(int sockFd) {
 
-  std::string filename;
-  int code = readHeader(sockFd, filename);
-
-  if (code == 400) {
-    send400(sockFd);
-  } else if (code == 404) {
-    send404(sockFd);
-  } else {
-    if 
-  }
-  return 0;
-  
-}
-  
-  
-
-
-  // Call readHeader()
+// Call readHeader()
 
   // If read header returned 400, send 400
 
@@ -225,9 +268,30 @@ int processConnection(int sockFd) {
   // - If the header was valid and the method was HEAD, call a function to send back the header.
   // - If the header was valid and the method was POST, call a function to save the file to dis.
 
+int processConnection(int sockFd) {
+  long contentLength;
+  std::string body;
+  std::string method;
+  std::string filename;
+  int code = readHeader(sockFd, filename, method, body, contentLength);
+
+  if (code == 400) {
+    send400(sockFd);
+  } else if (code == 404) {
+    send404(sockFd);
+  } else if (method == "GET"){
+    sendFile(sockFd, filename);
+  } else if (method == "HEAD") {
+    sendHeader(sockFd, filename);
+  } else if (method == "POST") {
+    if (!readBody(sockFd, body, contentLength)) {
+      send400(sockFd);
+    } else {
+      DEBUG << "Read " << body.size() << " body bytes" << ENDL;   // saving comes next
+    }
+  }
   return 0;
-}
-    
+}   
 
 int main (int argc, char *argv[]) {
 
