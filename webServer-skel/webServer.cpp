@@ -237,6 +237,42 @@ bool readBody(int sockFd, std::string &body, long contentLength) {
   return true;
 }
 
+//saving the file for POST requests
+void savePost(int sockFd, std::string filename, const std::string &body) { //reference to body
+  std::string path = "data/" + filename;
+  struct stat st;
+  bool existed = (stat(path.c_str(), &st) == 0); //0 if file exists already
+
+  //write only, creates file if it doesn't exist, and deletes prev file if it does
+  int file = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644); //owner R&W, group R, others R
+  bool ok = (file != -1); //if file opened successfully
+
+  size_t written = 0;
+  while (ok && written < body.size()) {
+    ssize_t n = write(file, body.data() + written, body.size() - written);
+    if (n <= 0) {
+      ok = false;
+      break;
+    }
+    written += n;
+  }
+  if (file != -1) {
+    close(file); //only closes if it was openeed to begin with
+  }
+
+  std::string status;
+  if (!ok) {
+    status = "HTTP/1.0 500 Internal Server Error";
+  } else if (existed) {
+    status = "HTTP/1.0 200 OK";
+  } else {
+    status = "HTTP/1.0 201 Created";
+  }
+  std::string empty = "";
+  sendLine(sockFd, status);
+  sendLine(sockFd, empty);
+}
+
 // **************************************************************************************
 // * processConnection
 // * -- process one connection/request.
@@ -287,7 +323,7 @@ int processConnection(int sockFd) {
     if (!readBody(sockFd, body, contentLength)) {
       send400(sockFd);
     } else {
-      DEBUG << "Read " << body.size() << " body bytes" << ENDL;   // saving comes next
+      savePost(sockFd, filename, body);
     }
   }
   return 0;
