@@ -15,9 +15,9 @@ LDFLAGS =
 #
 # You should be able to add object files here without changing anything else
 #
-TARGET = webServer
-OBJ_FILES = ${TARGET}.o
-INC_FILES = ${TARGET}.h
+TARGET = router
+OBJ_FILES =  router.o
+INC_FILES = logging.h
 
 #
 # Any libraries we might need.
@@ -40,7 +40,7 @@ clean:
 # This might work to create the submission tarball in the formal I asked for.
 #
 submit:
-	rm -f core project1 ${OBJ_FILES}
+	rm -f core ${TARGET} ${OBJ_FILES}
 	mkdir ${USERNAME} 
 	cp Makefile README.txt *.h *.cpp ${USERNAME} 
 	tar zcf ${USERNAME}.tgz ${USERNAME} 

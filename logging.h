@@ -1,15 +1,9 @@
-/*
-    A simplistic set of macros to make creating debuging messages quick and easy.
-    Author: Phil Romig
-    Date: 2020-01-01
-
-    Use as if it were an I/O Stream, replacing std::cout << with the message level
-    you desire and ending the line with EDNL rather than std::endl
-*/
+//
+// Created by Phillip Romig on 7/15/24.
+//
 
 #ifndef LOGGING_H
 #define LOGGING_H
-
 #include <iostream>
 #include <filesystem>
 #include <string>
@@ -25,7 +19,7 @@ inline int LOG_LEVEL = 3;
 #define WARNING if (LOG_LEVEL > 2) { std::cerr << "WARNING: "
 #define ERROR   if (LOG_LEVEL > 1) { std::cerr << "ERROR: "
 #define FATAL   if (LOG_LEVEL > 0) { std::cerr << "FATAL: "
-#define ENDL  " (" << __FILE_NAME__ << ":" << __LINE__ << ")" << std::endl; }
+#define ENDL  " (" << __FILE_NAME__ << ":" << __LINE__ << ")" << std::endl; } 1==1
 
 
 #endif //LOGGING_H
