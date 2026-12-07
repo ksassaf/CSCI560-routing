@@ -24,6 +24,43 @@ std::string intToIp(uint32_t ip) {
            std::to_string(ip & 0xFF);
 }
 
+// One line of the interface configuration file.
+struct Interface {
+    std::string name;
+    uint32_t ip;        // the router's own address on this interface
+    int prefixLen;      // the netmask length
+};
+
+// Turn a prefix length into a mask (ex: 24 becomes 0xFFFFFF00)
+uint32_t prefixToMask(int prefixLen) {
+    if (prefixLen == 0) return 0;
+    return 0xFFFFFFFFu << (32 - prefixLen);
+}
+
+// Read the interface file and return one Interface per valid line.
+std::vector<Interface> readInterfaces(const std::string &filename) {
+    std::vector<Interface> interfaces;
+    std::ifstream file(filename);
+    if (!file) {
+        std::cerr << "Cannot open " << filename << std::endl;
+        std::exit(1);
+    }
+
+    const std::regex pattern(R"(\s*([a-zA-Z0-9]+)\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/(\d{1,2})\s*)"); //from suggestions PDF
+
+    std::string line;
+    while (std::getline(file, line)) {
+        size_t first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#') continue;
+
+        std::smatch m;
+        if (std::regex_match(line, m, pattern)) {
+            interfaces.push_back({m[1].str(), ipToInt(m[2].str()), std::stoi(m[3].str())});
+        }
+    }
+    return interfaces;
+}
+
 int main(int argc, char *argv[]) {
     std::string configFile;
     std::string routeFile;
@@ -55,7 +92,11 @@ int main(int argc, char *argv[]) {
               << " input=" << inputFile << " output=" << outputFile
               << " debug=" << debugLevel << std::endl;
     
-    std::cerr << intToIp(ipToInt("138.67.1.2")) << " " << ipToInt("138.67.1.2") << std::endl;
+    std::vector<Interface> interfaces = readInterfaces(configFile);
+    for (const Interface &i : interfaces) {
+        std::cerr << i.name << " " << intToIp(i.ip) << "/" << i.prefixLen
+                << " mask=" << intToIp(prefixToMask(i.prefixLen)) << std::endl;
+    }
 
     return 0;
 }
